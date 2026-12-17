@@ -1,0 +1,324 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MONOVA | حساب کاربری</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+ background:#10121b;color:#f5f5ff;
+ font-family:Tahoma,Arial,sans-serif;
+ min-height:100vh;display:flex;
+ align-items:center;justify-content:center;padding:20px
+}
+.container{
+ width:100%;max-width:460px;
+ background:#191d2b;border:1px solid #30364a;
+ border-radius:20px;padding:30px;
+ box-shadow:0 20px 70px #0005
+}
+.logo{text-align:center;font-size:32px;font-weight:bold;
+ color:#9287ff;letter-spacing:2px;margin-bottom:8px}
+.subtitle{text-align:center;color:#929bb4;font-size:12px;
+ margin-bottom:25px}
+.tabs{display:flex;gap:8px;margin-bottom:24px}
+.tabs button{
+ flex:1;padding:12px;border:0;border-radius:10px;
+ background:#252a3d;color:#aeb5cc;cursor:pointer
+}
+.tabs button.active{background:#8175f5;color:white}
+.form{display:none}.form.active{display:block}
+h2{font-size:19px;margin-bottom:8px}
+.desc{font-size:12px;color:#929bb4;margin-bottom:22px;line-height:2}
+.field{margin-bottom:15px}
+label{display:block;font-size:12px;color:#c5c9d9;margin-bottom:8px}
+input{
+ width:100%;background:#252a3d;border:1px solid #394057;
+ border-radius:10px;padding:13px;color:white;outline:none;
+}
+input:focus{border-color:#8175f5}
+.password{position:relative}
+.password button{
+ position:absolute;left:8px;top:7px;border:0;
+ background:transparent;color:#aaa;padding:6px;cursor:pointer
+}
+.submit{
+ width:100%;border:0;border-radius:10px;
+ background:#8175f5;color:white;padding:14px;
+ font-weight:bold;cursor:pointer;margin-top:8px
+}
+.submit:disabled{opacity:.6;cursor:not-allowed}
+.message{
+ display:none;padding:12px;border-radius:9px;
+ margin-bottom:15px;font-size:12px;line-height:1.8
+}
+.message.show{display:block}
+.error{background:#542b35;color:#ffb9c3}
+.success{background:#214536;color:#a9f0c8}
+.forgot{text-align:left;margin:12px 0}
+.forgot button{background:none;border:0;color:#a89eff;cursor:pointer;font-size:12px}
+.back{text-align:center;margin-top:22px;color:#929bb4;font-size:11px}
+.back a{color:#a89eff;text-decoration:none}
+.small{font-size:11px;color:#929bb4;line-height:2;margin-top:14px}
+@media(max-width:420px){.container{padding:22px}}
+</style>
+</head>
+<body>
+
+<main class="container">
+ <div class="logo">MONOVA</div>
+ <div class="subtitle">CONNECT BEYOND MESSAGES</div>
+
+ <div class="tabs">
+  <button class="active" data-tab="login">ورود</button>
+  <button data-tab="register">ثبت‌نام</button>
+ </div>
+
+ <div id="message" class="message"></div>
+
+ <!-- LOGIN -->
+ <form id="login" class="form active">
+  <h2>خوش برگشتی!</h2>
+  <p class="desc">برای ورود به حساب MONOVA اطلاعات خود را وارد کن.</p>
+
+  <div class="field">
+   <label>ایمیل یا نام کاربری</label>
+   <input id="loginIdentity" autocomplete="username" required
+    placeholder="example@email.com">
+  </div>
+
+  <div class="field">
+   <label>رمز عبور</label>
+   <div class="password">
+    <input id="loginPassword" type="password"
+     autocomplete="current-password" required minlength="8"
+     placeholder="رمز عبور">
+    <button type="button" onclick="togglePassword('loginPassword',this)">نمایش</button>
+   </div>
+  </div>
+
+  <div class="forgot">
+   <button type="button" onclick="showTab('forgot')">رمز عبور را فراموش کرده‌ام</button>
+  </div>
+
+  <button class="submit" type="submit">ورود به MONOVA</button>
+ </form>
+
+ <!-- REGISTER -->
+ <form id="register" class="form">
+  <h2>ساخت حساب جدید</h2>
+  <p class="desc">به خانواده MONOVA بپیوند.</p>
+
+  <div class="field">
+   <label>نام</label>
+   <input id="firstName" required maxlength="50"
+    autocomplete="given-name" placeholder="نام">
+  </div>
+
+  <div class="field">
+   <label>نام خانوادگی</label>
+   <input id="lastName" required maxlength="60"
+    autocomplete="family-name" placeholder="نام خانوادگی">
+  </div>
+
+  <div class="field">
+   <label>نام کاربری</label>
+   <input id="username" required minlength="3" maxlength="24"
+    pattern="[A-Za-z0-9_]+"
+    autocomplete="username" placeholder="مثلاً monova_user">
+   <p class="small">فقط حروف انگلیسی، عدد و زیرخط مجاز است.</p>
+  </div>
+
+  <div class="field">
+   <label>ایمیل</label>
+   <input id="email" type="email" required maxlength="254"
+    autocomplete="email" placeholder="example@email.com">
+  </div>
+
+  <div class="field">
+   <label>رمز عبور</label>
+   <div class="password">
+    <input id="registerPassword" type="password" required
+     minlength="10" maxlength="128" autocomplete="new-password"
+     placeholder="حداقل ۱۰ کاراکتر">
+    <button type="button" onclick="togglePassword('registerPassword',this)">نمایش</button>
+   </div>
+  </div>
+
+  <div class="field">
+   <label>تکرار رمز عبور</label>
+   <input id="confirmPassword" type="password" required
+    minlength="10" maxlength="128" autocomplete="new-password"
+    placeholder="تکرار رمز عبور">
+  </div>
+
+  <button class="submit" type="submit">ایجاد حساب</button>
+  <p class="small">با ساخت حساب، قوانین و شرایط استفاده از MONOVA را می‌پذیری.</p>
+ </form>
+
+ <!-- FORGOT PASSWORD -->
+ <form id="forgot" class="form">
+  <h2>بازیابی رمز عبور</h2>
+  <p class="desc">ایمیل حساب خود را وارد کن تا در صورت وجود حساب، راهنمای بازیابی برایت ارسال شود.</p>
+  <div class="field">
+   <label>ایمیل</label>
+   <input id="resetEmail" type="email" required
+    autocomplete="email" placeholder="example@email.com">
+  </div>
+  <button class="submit" type="submit">ارسال درخواست بازیابی</button>
+  <p class="small"><a href="#" onclick="showTab('login');return false" style="color:#a89eff">بازگشت به ورود</a></p>
+ </form>
+
+ <div class="back">
+  <a href="index.html">بازگشت به صفحه اصلی MONOVA</a>
+ </div>
+</main>
+
+<script>
+const API_BASE = ""; // در صورت نیاز آدرس سرور را اینجا قرار بده.
+
+function showMessage(text,type="error"){
+ const box=document.getElementById("message");
+ box.textContent=text;
+ box.className="message show "+type;
+}
+
+function clearMessage(){
+ const box=document.getElementById("message");
+ box.className="message";
+ box.textContent="";
+}
+
+function showTab(id){
+ clearMessage();
+ document.querySelectorAll(".tabs button").forEach(b=>{
+  b.classList.toggle("active",b.dataset.tab===id);
+ });
+ document.querySelectorAll(".form").forEach(f=>{
+  f.classList.toggle("active",f.id===id);
+ });
+}
+
+document.querySelectorAll("[data-tab]").forEach(button=>{
+ button.addEventListener("click",()=>showTab(button.dataset.tab));
+});
+
+function togglePassword(id,button){
+ const input=document.getElementById(id);
+ input.type=input.type==="password"?"text":"password";
+ button.textContent=input.type==="password"?"نمایش":"مخفی";
+}
+
+async function request(path,data){
+ const response=await fetch(API_BASE+path,{
+  method:"POST",
+  credentials:"include",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify(data)
+ });
+
+ let result={};
+ try{result=await response.json()}catch{}
+
+ if(!response.ok){
+  throw new Error(result.message||"درخواست انجام نشد.");
+ }
+ return result;
+}
+
+function setLoading(form,loading){
+ const button=form.querySelector(".submit");
+ button.disabled=loading;
+ button.textContent=loading?"لطفاً صبر کن...":button.dataset.original;
+}
+
+document.querySelectorAll(".submit").forEach(button=>{
+ button.dataset.original=button.textContent;
+});
+
+// LOGIN
+document.getElementById("login").addEventListener("submit",async e=>{
+ e.preventDefault();
+ clearMessage();
+ const form=e.currentTarget;
+ setLoading(form,true);
+
+ try{
+  const result=await request("/api/auth/login",{
+   identity:document.getElementById("loginIdentity").value.trim(),
+   password:document.getElementById("loginPassword").value
+  });
+
+  showMessage(result.message||"ورود موفق بود.","success");
+  location.href=result.redirect||"index.html";
+ }catch(error){
+  showMessage(error.message);
+ }finally{
+  setLoading(form,false);
+ }
+});
+
+// REGISTER
+document.getElementById("register").addEventListener("submit",async e=>{
+ e.preventDefault();
+ clearMessage();
+
+ const password=document.getElementById("registerPassword").value;
+ const confirm=document.getElementById("confirmPassword").value;
+
+ if(password!==confirm){
+  showMessage("رمز عبور و تکرار آن یکسان نیستند.");
+  return;
+ }
+
+ const form=e.currentTarget;
+ setLoading(form,true);
+
+ try{
+  const result=await request("/api/auth/register",{
+   firstName:document.getElementById("firstName").value.trim(),
+   lastName:document.getElementById("lastName").value.trim(),
+   username:document.getElementById("username").value.trim(),
+   email:document.getElementById("email").value.trim(),
+   password
+  });
+
+  showMessage(result.message||"حساب ساخته شد.","success");
+
+  if(result.redirect){
+   setTimeout(()=>location.href=result.redirect,1000);
+  }else if(result.requiresVerification){
+   showMessage("حساب ایجاد شد. برای ادامه ایمیل خود را تأیید کن.","success");
+  }else{
+   setTimeout(()=>showTab("login"),1200);
+  }
+ }catch(error){
+  showMessage(error.message);
+ }finally{
+  setLoading(form,false);
+ }
+});
+
+// PASSWORD RESET
+document.getElementById("forgot").addEventListener("submit",async e=>{
+ e.preventDefault();
+ clearMessage();
+ const form=e.currentTarget;
+ setLoading(form,true);
+
+ try{
+  const result=await request("/api/auth/forgot-password",{
+   email:document.getElementById("resetEmail").value.trim()
+  });
+  showMessage(result.message||"اگر حسابی با این ایمیل وجود داشته باشد، راهنمای بازیابی ارسال می‌شود.","success");
+ }catch(error){
+  showMessage(error.message);
+ }finally{
+  setLoading(form,false);
+ }
+});
+</script>
+</body>
+</html>
