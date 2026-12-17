@@ -1,0 +1,218 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MONOVA</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#10121b;color:#f5f5ff;font-family:Tahoma,Arial}
+button,input{font:inherit}
+button{cursor:pointer}
+.app{display:flex;min-height:100vh}
+.sidebar{width:245px;background:#191d2b;padding:20px 12px;border-left:1px solid #30364a}
+.logo{font-size:27px;font-weight:bold;color:#9186ff;padding:12px}
+.logo small{display:block;font-size:10px;color:#929bb4;margin-top:8px}
+.section{font-size:11px;color:#7f88a3;padding:20px 12px 8px}
+.menu button{width:100%;border:0;background:transparent;color:#bdc2d4;text-align:right;padding:13px;border-radius:10px;margin:2px 0}
+.menu button:hover,.menu button.active{background:#30304d;color:white}
+.main{flex:1;min-width:0}
+header{height:72px;background:#171b28;border-bottom:1px solid #30364a;display:flex;align-items:center;justify-content:space-between;padding:0 25px}
+header h2{font-size:17px}
+header button{background:#292e43;color:white;border:1px solid #40465d;padding:10px;border-radius:9px}
+.content{padding:25px;max-width:1250px;margin:auto}
+.page{display:none}.page.active{display:block}
+h1{font-size:23px;margin-bottom:10px}
+.sub{color:#929bb4;font-size:12px;margin-bottom:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:15px}
+.card{background:#191d2b;border:1px solid #30364a;border-radius:14px;padding:20px}
+.card h3{font-size:15px;margin-bottom:12px}
+.card p{color:#929bb4;font-size:12px;line-height:2}
+.icon{font-size:24px;margin-bottom:15px}
+.primary{background:#8175f5!important;color:white!important;border:0!important;padding:11px 16px;border-radius:9px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.search{width:100%;padding:13px;background:#252a3d;border:1px solid #343a50;color:white;border-radius:10px;margin-bottom:16px}
+.item{display:flex;align-items:center;gap:12px;padding:15px;border-bottom:1px solid #30364a}
+.avatar{width:43px;height:43px;border-radius:50%;background:#7269d6;display:grid;place-items:center}
+.muted{color:#929bb4;font-size:12px;margin-top:6px}
+.notice{margin-top:20px;color:#929bb4;font-size:12px;line-height:2}
+.mobile{display:none}
+@media(max-width:750px){
+.sidebar{width:68px;padding:12px 5px}
+.logo{font-size:13px;padding:10px 0}
+.logo small,.section,.menu .label{display:none}
+.menu button{text-align:center;font-size:18px;padding:14px 3px}
+.content{padding:15px}
+}
+@media(max-width:500px){
+.sidebar{display:none}
+header{padding:0 13px}
+.mobile{display:flex;position:fixed;bottom:0;right:0;left:0;background:#191d2b;justify-content:space-around;padding:12px;border-top:1px solid #30364a}
+.mobile button{background:none;border:0;color:white;font-size:11px}
+body{padding-bottom:60px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+ <div class="logo">MONOVA<small>CONNECT BEYOND MESSAGES</small></div>
+ <div class="section">ارتباطات</div>
+ <nav class="menu">
+  <button class="active" data-page="home">⌂ <span class="label">داشبورد</span></button>
+  <button data-page="chats">▤ <span class="label">گفتگوها</span></button>
+  <button data-page="contacts">♙ <span class="label">مخاطبین</span></button>
+  <button data-page="groups">♧ <span class="label">گروه‌ها</span></button>
+  <button data-page="channels">◉ <span class="label">کانال‌ها</span></button>
+  <button data-page="calls">☎ <span class="label">تماس‌ها</span></button>
+ </nav>
+ <div class="section">امکانات ویژه</div>
+ <nav class="menu">
+  <button data-page="social">♡ <span class="label">فضای اجتماعی</span></button>
+  <button data-page="media">▧ <span class="label">رسانه‌ها</span></button>
+  <button data-page="ai">✧ <span class="label">هوش مصنوعی</span></button>
+  <button data-page="games">♢ <span class="label">سرگرمی</span></button>
+ </nav>
+ <div class="section">حساب کاربری</div>
+ <nav class="menu">
+  <button data-page="profile">◉ <span class="label">پروفایل</span></button>
+  <button data-page="security">⬡ <span class="label">امنیت</span></button>
+  <button data-page="settings">⚙ <span class="label">تنظیمات</span></button>
+  <button data-page="admin">▦ <span class="label">مدیریت</span></button>
+ </nav>
+</aside>
+
+<main class="main">
+<header>
+ <h2 id="title">داشبورد MONOVA</h2>
+ <div>
+  <button onclick="page('notifications')">♧ اعلان‌ها</button>
+  <button onclick="page('profile')">حساب من</button>
+ </div>
+</header>
+<div class="content">
+
+<section class="page active" id="home">
+ <h1>به MONOVA خوش آمدید</h1>
+ <p class="sub">مرکز ارتباطات دیجیتال شما</p>
+ <div class="grid">
+  <div class="card"><div class="icon">▤</div><h3>گفتگوها</h3><p>پیام‌های خصوصی و گفتگوهای شما</p><br><button class="primary" onclick="page('chats')">ورود</button></div>
+  <div class="card"><div class="icon">♧</div><h3>گروه‌ها</h3><p>ارتباط و مدیریت گروه‌ها</p><br><button class="primary" onclick="page('groups')">ورود</button></div>
+  <div class="card"><div class="icon">◉</div><h3>کانال‌ها</h3><p>دنبال‌کردن و انتشار محتوا</p><br><button class="primary" onclick="page('channels')">ورود</button></div>
+  <div class="card"><div class="icon">☎</div><h3>تماس‌ها</h3><p>ارتباط صوتی و تصویری</p><br><button class="primary" onclick="page('calls')">ورود</button></div>
+  <div class="card"><div class="icon">✧</div><h3>هوش مصنوعی</h3><p>دستیار هوشمند MONOVA</p><br><button class="primary" onclick="page('ai')">ورود</button></div>
+  <div class="card"><div class="icon">⬡</div><h3>امنیت</h3><p>حفاظت و حریم خصوصی</p><br><button class="primary" onclick="page('security')">ورود</button></div>
+ </div>
+</section>
+
+<section class="page" id="chats">
+ <h1>گفتگوها</h1><p class="sub">مدیریت پیام‌های خصوصی</p>
+ <input class="search" placeholder="جست‌وجوی گفتگو">
+ <div class="card"><div class="item"><div class="avatar">M</div><div><b>MONOVA Support</b><p class="muted">گفتگوی آزمایشی</p></div></div></div>
+</section>
+
+<section class="page" id="contacts">
+ <h1>مخاطبین</h1><p class="sub">مدیریت کاربران و مخاطبین</p>
+ <div class="card"><button class="primary">افزودن مخاطب</button><p class="notice">فهرست مخاطبین در این قسمت قرار می‌گیرد.</p></div>
+</section>
+
+<section class="page" id="groups">
+ <h1>گروه‌ها</h1><p class="sub">گروه‌های عمومی و خصوصی</p>
+ <div class="card"><button class="primary">ساخت گروه</button><p class="notice">مدیریت اعضا، مدیران و دسترسی‌ها</p></div>
+</section>
+
+<section class="page" id="channels">
+ <h1>کانال‌ها</h1><p class="sub">انتشار محتوا و دنبال‌کردن کانال‌ها</p>
+ <div class="card"><button class="primary">ساخت کانال</button><p class="notice">مدیریت پست‌ها و اعضای کانال</p></div>
+</section>
+
+<section class="page" id="calls">
+ <h1>تماس‌ها</h1><p class="sub">تماس صوتی و تصویری</p>
+ <div class="grid"><div class="card"><h3>تماس صوتی</h3><p>تاریخچه و تماس‌های صوتی</p></div><div class="card"><h3>تماس تصویری</h3><p>تماس تصویری آنلاین</p></div></div>
+</section>
+
+<section class="page" id="social">
+ <h1>فضای اجتماعی</h1><p class="sub">تعاملات و محتوای اجتماعی</p>
+ <div class="grid"><div class="card"><h3>پست‌ها</h3><p>انتشار محتوا</p></div><div class="card"><h3>واکنش‌ها</h3><p>تعامل با کاربران</p></div><div class="card"><h3>نظرات</h3><p>مدیریت نظرات</p></div></div>
+</section>
+
+<section class="page" id="media">
+ <h1>رسانه‌ها</h1><p class="sub">مدیریت فایل‌ها و محتوا</p>
+ <div class="grid"><div class="card"><h3>تصاویر</h3></div><div class="card"><h3>ویدئوها</h3></div><div class="card"><h3>فایل‌ها</h3></div><div class="card"><h3>صداها</h3></div></div>
+</section>
+
+<section class="page" id="ai">
+ <h1>MONOVA AI</h1><p class="sub">دستیار هوشمند</p>
+ <div class="card"><h3>هوش مصنوعی MONOVA</h3><p>پرسش و پاسخ، ترجمه، خلاصه‌سازی و ابزارهای هوشمند</p></div>
+</section>
+
+<section class="page" id="games">
+ <h1>سرگرمی و امکانات ویژه</h1><p class="sub">مرکز سرگرمی MONOVA</p>
+ <div class="grid"><div class="card"><h3>بازی‌ها</h3></div><div class="card"><h3>فروشگاه</h3></div><div class="card"><h3>امکانات ویژه</h3></div></div>
+</section>
+
+<section class="page" id="profile">
+ <h1>پروفایل من</h1><p class="sub">اطلاعات حساب کاربری</p>
+ <div class="card"><div class="avatar">U</div><br><h3>کاربر MONOVA</h3><p>نام، تصویر، نام کاربری و بیوگرافی</p></div>
+</section>
+
+<section class="page" id="security">
+ <h1>امنیت و حریم خصوصی</h1><p class="sub">کنترل امنیت حساب</p>
+ <div class="card"><p>مدیریت نشست‌ها</p><br><p>تأیید هویت</p><br><p>مسدودسازی کاربران</p><br><p>گزارش تخلف</p></div>
+</section>
+
+<section class="page" id="settings">
+ <h1>تنظیمات</h1><p class="sub">شخصی‌سازی محیط</p>
+ <div class="card"><p>ظاهر و پوسته</p><br><p>زبان</p><br><p>اعلان‌ها</p><br><p>فضای ذخیره‌سازی</p><br><p>تنظیمات حساب</p></div>
+</section>
+
+<section class="page" id="admin">
+ <h1>پنل مدیریت MONOVA</h1><p class="sub">مدیریت سامانه</p>
+ <div class="grid">
+  <div class="card"><h3>کاربران</h3><p>مدیریت حساب‌ها</p></div>
+  <div class="card"><h3>گزارش‌ها</h3><p>بررسی گزارش تخلف</p></div>
+  <div class="card"><h3>مدیران</h3><p>مدیریت سطح دسترسی</p></div>
+  <div class="card"><h3>گروه‌ها و کانال‌ها</h3><p>مدیریت محتوا</p></div>
+  <div class="card"><h3>فعالیت سیستم</h3><p>گزارش عملکرد</p></div>
+  <div class="card"><h3>تنظیمات سرور</h3><p>کنترل سامانه</p></div>
+ </div>
+</section>
+
+<section class="page" id="notifications">
+ <h1>اعلان‌ها</h1><p class="sub">مرکز اطلاع‌رسانی</p>
+ <div class="card"><p>اعلان جدیدی وجود ندارد.</p></div>
+</section>
+
+</div>
+</main>
+</div>
+
+<nav class="mobile">
+<button onclick="page('home')">⌂ خانه</button>
+<button onclick="page('chats')">▤ گفتگو</button>
+<button onclick="page('groups')">♧ گروه</button>
+<button onclick="page('calls')">☎ تماس</button>
+<button onclick="page('profile')">◉ حساب</button>
+</nav>
+
+<script>
+const names={
+home:"داشبورد MONOVA",chats:"گفتگوها",contacts:"مخاطبین",
+groups:"گروه‌ها",channels:"کانال‌ها",calls:"تماس‌ها",
+social:"فضای اجتماعی",media:"رسانه‌ها",ai:"MONOVA AI",
+games:"سرگرمی",profile:"پروفایل",security:"امنیت",
+settings:"تنظیمات",admin:"پنل مدیریت",notifications:"اعلان‌ها"
+};
+function page(id){
+document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
+const target=document.getElementById(id);
+if(!target)return;
+target.classList.add("active");
+document.getElementById("title").textContent=names[id]||"MONOVA";
+document.querySelectorAll("[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===id));
+}
+document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>page(b.dataset.page));
+</script>
+</body>
+</html>
