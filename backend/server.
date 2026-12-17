@@ -1,0 +1,52 @@
+
+const express = require("express");
+const http = require("http");
+const { Server } = require("socket.io");
+const cors = require("cors");
+require("dotenv").config();
+
+const app = express();
+const server = http.createServer(app);
+
+const PORT = process.env.PORT || 3000;
+
+app.use(cors());
+app.use(express.json());
+
+const io = new Server(server, {
+  cors: {
+    origin: process.env.CLIENT_URL || "*",
+    methods: ["GET", "POST"]
+  }
+});
+
+// وضعیت سرور
+app.get("/", (req, res) => {
+  res.json({
+    name: "MONOVA",
+    status: "online",
+    message: "MONOVA server is running!"
+  });
+});
+
+// بررسی سلامت سرور
+app.get("/health", (req, res) => {
+  res.json({
+    status: "healthy",
+    timestamp: new Date().toISOString()
+  });
+});
+
+// اتصال کاربران
+io.on("connection", (socket) => {
+  console.log("User connected:", socket.id);
+
+  socket.on("disconnect", () => {
+    console.log("User disconnected:", socket.id);
+  });
+});
+
+// اجرای سرور
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`MONOVA running on port ${PORT}`);
+});
