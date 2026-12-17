@@ -1,196 +1,161 @@
 
 const express = require("express");
 const http = require("http");
+const path = require("path");
 const crypto = require("crypto");
-const { Server } = require("socket.io");
-const cors = require("cors");
 const bcrypt = require("bcrypt");
 const { Pool } = require("pg");
+const { Server } = require("socket.io");
+const cors = require("cors");
 require("dotenv").config();
 
 const app = express();
 const server = http.createServer(app);
 
-const PORT = process.env.PORT || 3000;
-const isProduction = process.env.NODE_ENV === "production";
+const PORT = process.env.PORT || 10000;
+const CLIENT_URL = process.env.CLIENT_URL;
 
 if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL is required");
+  console.error("DATABASE_URL is missing");
+  process.exit(1);
 }
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: isProduction ? { rejectUnauthorized: false } : false
-});
-
-const allowedOrigin = process.env.CLIENT_URL;
-
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || origin === allowedOrigin) {
-      return callback(null, true);
-    }
-    callback(new Error("Origin not allowed"));
-  },
-  credentials: true,
-  methods: ["GET", "POST"]
-}));
-
-app.use(express.json({ limit: "20kb" }));
-
-app.use((req, res, next) => {
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("X-Frame-Options", "DENY");
-  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  next();
+  ssl: process.env.NODE_ENV === "production"
+    ? { rejectUnauthorized: false }
+    : false
 });
 
 const io = new Server(server, {
   cors: {
-    origin: allowedOrigin || false,
-    credentials: true,
-    methods: ["GET", "POST"]
+    origin: CLIENT_URL || false,
+    credentials: true
   }
 });
 
-// =====================================
-// BASIC RATE LIMITER
-// =====================================
+app.use(express.json({ limit: "20kb" }));
 
-const attempts = new Map();
-
-function rateLimit(max, windowMs) {
-  return (req, res, next) => {
-    const key = req.ip + ":" + req.path;
-    const now = Date.now();
-
-    let entry = attempts.get(key);
-
-    if (!entry || now > entry.resetAt) {
-      entry = { count: 0, resetAt: now + windowMs };
-    }
-
-    entry.count++;
-    attempts.set(key, entry);
-
-    if (entry.count > max) {
-      return res.status(429).json({
-        message: "درخواست‌های زیادی ارسال شده است. کمی بعد تلاش کن."
-      });
-    }
-
-    next();
-  };
+if (CLIENT_URL) {
+  app.use(cors({
+    origin: CLIENT_URL,
+    credentials: true
+  }));
 }
 
-setInterval(() => {
+// Serve frontend files
+const frontendPath = path.join(__dirname, "../frontend");
+
+app.use(express.static(frontendPath));
+
+app.get("/", (req, res) => {
+  res.sendFile(path.join(frontendPath, "index.html"));
+});
+
+// Basic rate limiter
+const attempts = new Map();
+
+function rateLimit(req, res, next) {
+  const key = req.ip + ":" + req.path;
   const now = Date.now();
-  for (const [key, entry] of attempts) {
-    if (now > entry.resetAt) attempts.delete(key);
+  const data = attempts.get(key) || { count: 0, time: now };
+
+  if (now - data.time > 60000) {
+    data.count = 0;
+    data.time = now;
   }
-}, 60000).unref();
 
-// =====================================
-// HELPERS
-// =====================================
+  data.count++;
+  attempts.set(key, data);
 
-function hashToken(token) {
-  return crypto.createHash("sha256").update(token).digest("hex");
+  if (data.count > 20) {
+    return res.status(429).json({
+      error: "تعداد درخواست‌ها بیش از حد مجاز است."
+    });
+  }
+
+  next();
 }
 
 function createToken() {
   return crypto.randomBytes(32).toString("hex");
 }
 
-function setSessionCookie(res, token) {
-  res.cookie("monova_session", token, {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 7 * 24 * 60 * 60 * 1000
-  });
+function hashToken(token) {
+  return crypto.createHash("sha256").update(token).digest("hex");
 }
 
-function clearSessionCookie(res) {
-  res.clearCookie("monova_session", {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: "lax",
-    path: "/"
-  });
-}
+function getCookie(req, name) {
+  const header = req.headers.cookie || "";
 
-function readCookie(req, name) {
-  const cookies = (req.headers.cookie || "").split(";");
-
-  for (const cookie of cookies) {
-    const index = cookie.indexOf("=");
-    if (index < 0) continue;
-
-    const key = cookie.slice(0, index).trim();
-    const value = cookie.slice(index + 1).trim();
+  for (const part of header.split(";")) {
+    const [key, ...value] = part.trim().split("=");
 
     if (key === name) {
-      try {
-        return decodeURIComponent(value);
-      } catch {
-        return null;
-      }
+      return decodeURIComponent(value.join("="));
     }
   }
 
   return null;
 }
 
-async function logSecurity(userId, event, description = "") {
-  try {
-    await pool.query(
-      `INSERT INTO security_logs
-       (user_id, event_type, description)
-       VALUES ($1, $2, $3)`,
-      [userId, event, description]
-    );
-  } catch (error) {
-    console.error("Security log error:", error.message);
-  }
+function setSessionCookie(res, token) {
+  res.cookie("monova_session", token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    path: "/"
+  });
 }
 
-function publicUser(user) {
-  return {
-    id: user.id,
-    firstName: user.first_name,
-    lastName: user.last_name,
-    username: user.username,
-    email: user.email,
-    avatar: user.avatar_url,
-    bio: user.bio,
-    verified: user.is_verified,
-    createdAt: user.created_at
-  };
+function clearSessionCookie(res) {
+  res.clearCookie("monova_session", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/"
+  });
 }
 
-// =====================================
-// AUTH MIDDLEWARE
-// =====================================
+async function createSession(req, res, userId) {
+  const token = createToken();
+  const tokenHash = hashToken(token);
+
+  await pool.query(
+    `INSERT INTO sessions
+    (user_id, token_hash, user_agent, ip_address, expires_at)
+    VALUES ($1, $2, $3, $4, NOW() + INTERVAL '7 days')`,
+    [
+      userId,
+      tokenHash,
+      req.headers["user-agent"] || null,
+      req.ip
+    ]
+  );
+
+  setSessionCookie(res, token);
+}
 
 async function requireAuth(req, res, next) {
   try {
-    const token = readCookie(req, "monova_session");
+    const token = getCookie(req, "monova_session");
 
     if (!token || token.length !== 64) {
       return res.status(401).json({
-        message: "ابتدا وارد حساب خود شو."
+        error: "ابتدا وارد حساب کاربری شوید."
       });
     }
 
     const result = await pool.query(
-      `SELECT s.id AS session_id, u.*
+      `SELECT u.id, u.first_name, u.last_name,
+              u.username, u.email, u.avatar_url,
+              u.bio, u.is_verified, u.is_admin
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = $1
-       AND s.expires_at > NOW()
        AND s.revoked_at IS NULL
+       AND s.expires_at > NOW()
        AND u.is_active = TRUE`,
       [hashToken(token)]
     );
@@ -198,334 +163,243 @@ async function requireAuth(req, res, next) {
     if (!result.rows.length) {
       clearSessionCookie(res);
       return res.status(401).json({
-        message: "نشست شما معتبر نیست."
+        error: "نشست شما معتبر نیست."
       });
     }
 
     req.user = result.rows[0];
-    req.sessionId = result.rows[0].session_id;
-
     next();
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "خطای سرور" });
+    console.error("Authentication error:", error.message);
+    res.status(500).json({ error: "خطای سرور" });
   }
 }
 
-// =====================================
-// SERVER STATUS
-// =====================================
-
-app.get("/", (req, res) => {
-  res.json({
-    name: "MONOVA",
-    status: "online",
-    message: "MONOVA server is running!"
-  });
-});
-
+// Health check
 app.get("/health", async (req, res) => {
   try {
     await pool.query("SELECT 1");
 
     res.json({
-      status: "healthy",
-      database: "connected",
-      timestamp: new Date().toISOString()
+      name: "MONOVA",
+      status: "online",
+      database: "connected"
     });
-  } catch {
+  } catch (error) {
     res.status(503).json({
-      status: "unhealthy",
-      database: "disconnected"
+      name: "MONOVA",
+      status: "database_error"
     });
   }
 });
 
-// =====================================
-// REGISTER
-// =====================================
+// Register
+app.post("/api/auth/register", rateLimit, async (req, res) => {
+  try {
+    const {
+      first_name,
+      last_name,
+      username,
+      email,
+      password
+    } = req.body;
 
-app.post(
-  "/api/auth/register",
-  rateLimit(5, 15 * 60 * 1000),
-  async (req, res) => {
-    try {
-      const {
-        firstName,
-        lastName,
-        username,
-        email,
-        password
-      } = req.body;
-
-      if (
-        typeof firstName !== "string" ||
-        typeof lastName !== "string" ||
-        typeof username !== "string" ||
-        typeof email !== "string" ||
-        typeof password !== "string"
-      ) {
-        return res.status(400).json({
-          message: "اطلاعات واردشده معتبر نیست."
-        });
-      }
-
-      if (
-        firstName.trim().length < 1 ||
-        firstName.length > 50 ||
-        lastName.trim().length < 1 ||
-        lastName.length > 60
-      ) {
-        return res.status(400).json({
-          message: "نام یا نام خانوادگی معتبر نیست."
-        });
-      }
-
-      const cleanUsername = username.trim().toLowerCase();
-      const cleanEmail = email.trim().toLowerCase();
-
-      if (!/^[a-z0-9_]{3,24}$/.test(cleanUsername)) {
-        return res.status(400).json({
-          message: "نام کاربری باید ۳ تا ۲۴ کاراکتر باشد."
-        });
-      }
-
-      if (
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) ||
-        cleanEmail.length > 254
-      ) {
-        return res.status(400).json({
-          message: "ایمیل معتبر وارد کن."
-        });
-      }
-
-      if (password.length < 10 || password.length > 128) {
-        return res.status(400).json({
-          message: "رمز عبور باید حداقل ۱۰ کاراکتر باشد."
-        });
-      }
-
-      const duplicate = await pool.query(
-        `SELECT id FROM users
-         WHERE LOWER(username) = $1
-         OR LOWER(email) = $2`,
-        [cleanUsername, cleanEmail]
-      );
-
-      if (duplicate.rows.length) {
-        return res.status(409).json({
-          message: "این ایمیل یا نام کاربری قبلاً استفاده شده است."
-        });
-      }
-
-      const passwordHash = await bcrypt.hash(password, 12);
-
-      const result = await pool.query(
-        `INSERT INTO users
-         (first_name, last_name, username, email, password_hash)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING *`,
-        [
-          firstName.trim(),
-          lastName.trim(),
-          cleanUsername,
-          cleanEmail,
-          passwordHash
-        ]
-      );
-
-      const user = result.rows[0];
-
-      await logSecurity(user.id, "account_created");
-
-      res.status(201).json({
-        message: "حساب MONOVA با موفقیت ساخته شد.",
-        user: publicUser(user)
-      });
-
-    } catch (error) {
-      if (error.code === "23505") {
-        return res.status(409).json({
-          message: "ایمیل یا نام کاربری تکراری است."
-        });
-      }
-
-      console.error("Register error:", error);
-      res.status(500).json({
-        message: "ساخت حساب با خطا مواجه شد."
+    if (
+      !first_name ||
+      !last_name ||
+      !username ||
+      !email ||
+      !password
+    ) {
+      return res.status(400).json({
+        error: "تمام فیلدها را تکمیل کنید."
       });
     }
-  }
-);
 
-// =====================================
-// LOGIN
-// =====================================
-
-app.post(
-  "/api/auth/login",
-  rateLimit(10, 15 * 60 * 1000),
-  async (req, res) => {
-    try {
-      const { identity, password } = req.body;
-
-      if (
-        typeof identity !== "string" ||
-        typeof password !== "string" ||
-        password.length > 128
-      ) {
-        return res.status(400).json({
-          message: "اطلاعات ورود معتبر نیست."
-        });
-      }
-
-      const value = identity.trim().toLowerCase();
-
-      const result = await pool.query(
-        `SELECT * FROM users
-         WHERE LOWER(email) = $1
-         OR LOWER(username) = $1
-         LIMIT 1`,
-        [value]
-      );
-
-      if (!result.rows.length) {
-        return res.status(401).json({
-          message: "اطلاعات ورود اشتباه است."
-        });
-      }
-
-      const user = result.rows[0];
-
-      const valid = await bcrypt.compare(
-        password,
-        user.password_hash
-      );
-
-      if (!valid || !user.is_active) {
-        return res.status(401).json({
-          message: "اطلاعات ورود اشتباه است."
-        });
-      }
-
-      const token = createToken();
-      const tokenHash = hashToken(token);
-
-      await pool.query(
-        `INSERT INTO sessions
-         (user_id, token_hash, user_agent, expires_at)
-         VALUES ($1, $2, $3, NOW() + INTERVAL '7 days')`,
-        [
-          user.id,
-          tokenHash,
-          String(req.headers["user-agent"] || "").slice(0, 500)
-        ]
-      );
-
-      await pool.query(
-        `UPDATE users SET last_seen_at = NOW()
-         WHERE id = $1`,
-        [user.id]
-      );
-
-      setSessionCookie(res, token);
-      await logSecurity(user.id, "login_success");
-
-      res.json({
-        message: "ورود موفق بود.",
-        redirect: "index.html",
-        user: publicUser(user)
-      });
-
-    } catch (error) {
-      console.error("Login error:", error);
-      res.status(500).json({
-        message: "ورود با خطا مواجه شد."
+    if (
+      typeof password !== "string" ||
+      password.length < 8 ||
+      password.length > 72
+    ) {
+      return res.status(400).json({
+        error: "رمز عبور باید بین ۸ تا ۷۲ کاراکتر باشد."
       });
     }
+
+    const cleanUsername = String(username).trim().toLowerCase();
+    const cleanEmail = String(email).trim().toLowerCase();
+
+    if (!/^[a-z0-9_]{3,30}$/.test(cleanUsername)) {
+      return res.status(400).json({
+        error: "نام کاربری باید ۳ تا ۳۰ کاراکتر و شامل حروف انگلیسی، عدد یا _ باشد."
+      });
+    }
+
+    if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) ||
+      cleanEmail.length > 254
+    ) {
+      return res.status(400).json({
+        error: "ایمیل معتبر نیست."
+      });
+    }
+
+    const existing = await pool.query(
+      `SELECT id FROM users
+       WHERE LOWER(username) = $1
+       OR LOWER(email) = $2`,
+      [cleanUsername, cleanEmail]
+    );
+
+    if (existing.rows.length) {
+      return res.status(409).json({
+        error: "این نام کاربری یا ایمیل قبلاً ثبت شده است."
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    const result = await pool.query(
+      `INSERT INTO users
+       (first_name, last_name, username, email, password_hash)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, first_name, last_name, username, email`,
+      [
+        String(first_name).trim(),
+        String(last_name).trim(),
+        cleanUsername,
+        cleanEmail,
+        passwordHash
+      ]
+    );
+
+    const user = result.rows[0];
+
+    await createSession(req, res, user.id);
+
+    res.status(201).json({
+      message: "حساب کاربری ساخته شد.",
+      user
+    });
+  } catch (error) {
+    console.error("Register error:", error.message);
+
+    res.status(500).json({
+      error: "ثبت‌نام انجام نشد."
+    });
   }
-);
-
-// =====================================
-// CURRENT USER
-// =====================================
-
-app.get("/api/auth/me", requireAuth, (req, res) => {
-  res.json({
-    authenticated: true,
-    user: publicUser(req.user)
-  });
 });
 
-// =====================================
-// LOGOUT
-// =====================================
+// Login
+app.post("/api/auth/login", rateLimit, async (req, res) => {
+  try {
+    const { email, username, password } = req.body;
 
+    if (!password || (!email && !username)) {
+      return res.status(400).json({
+        error: "اطلاعات ورود ناقص است."
+      });
+    }
+
+    const identity = String(email || username).trim().toLowerCase();
+
+    const result = await pool.query(
+      `SELECT id, first_name, last_name, username,
+              email, password_hash, avatar_url,
+              bio, is_verified, is_admin, is_active
+       FROM users
+       WHERE LOWER(email) = $1
+       OR LOWER(username) = $1
+       LIMIT 1`,
+      [identity]
+    );
+
+    if (
+      !result.rows.length ||
+      !result.rows[0].is_active
+    ) {
+      return res.status(401).json({
+        error: "اطلاعات ورود صحیح نیست."
+      });
+    }
+
+    const user = result.rows[0];
+    const valid = await bcrypt.compare(password, user.password_hash);
+
+    if (!valid) {
+      return res.status(401).json({
+        error: "اطلاعات ورود صحیح نیست."
+      });
+    }
+
+    await createSession(req, res, user.id);
+
+    delete user.password_hash;
+    delete user.is_active;
+
+    res.json({
+      message: "ورود موفقیت‌آمیز بود.",
+      user
+    });
+  } catch (error) {
+    console.error("Login error:", error.message);
+
+    res.status(500).json({
+      error: "ورود انجام نشد."
+    });
+  }
+});
+
+// Current user
+app.get("/api/auth/me", requireAuth, (req, res) => {
+  res.json({ user: req.user });
+});
+
+// Logout
 app.post("/api/auth/logout", requireAuth, async (req, res) => {
   try {
+    const token = getCookie(req, "monova_session");
+
     await pool.query(
       `UPDATE sessions
        SET revoked_at = NOW()
-       WHERE id = $1`,
-      [req.sessionId]
+       WHERE token_hash = $1`,
+      [hashToken(token)]
     );
-
-    await logSecurity(req.user.id, "logout");
 
     clearSessionCookie(res);
 
-    res.json({
-      message: "با موفقیت از حساب خارج شدی."
-    });
+    res.json({ message: "با موفقیت خارج شدید." });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({
-      message: "خروج از حساب انجام نشد."
-    });
+    console.error("Logout error:", error.message);
+    res.status(500).json({ error: "خروج انجام نشد." });
   }
 });
 
-// =====================================
-// PASSWORD RESET
-// =====================================
+// Password reset placeholder
+app.post("/api/auth/forgot-password", rateLimit, (req, res) => {
+  res.status(503).json({
+    error: "بازیابی رمز عبور هنوز به سرویس ایمیل متصل نشده است."
+  });
+});
 
-app.post(
-  "/api/auth/forgot-password",
-  rateLimit(5, 60 * 60 * 1000),
-  async (req, res) => {
-    return res.status(503).json({
-      message: "بازیابی رمز عبور هنوز فعال نشده؛ ابتدا سرویس ارسال ایمیل باید متصل شود."
-    });
-  }
-);
-
-// =====================================
-// SOCKET.IO
-// =====================================
-
+// Socket connection
 io.on("connection", (socket) => {
-  console.log("User connected:", socket.id);
+  console.log("Socket connected:", socket.id);
 
   socket.on("disconnect", () => {
-    console.log("User disconnected:", socket.id);
+    console.log("Socket disconnected:", socket.id);
   });
 });
 
-// =====================================
-// ERROR HANDLER
-// =====================================
-
+// Error handler
 app.use((err, req, res, next) => {
-  console.error(err.message);
+  console.error("Server error:", err.message);
 
   res.status(500).json({
-    message: "خطای داخلی سرور"
+    error: "خطای داخلی سرور"
   });
 });
-
-// =====================================
-// START
-// =====================================
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`MONOVA running on port ${PORT}`);
